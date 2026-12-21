@@ -1,0 +1,58 @@
+name: Boxing Day 2026 release
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 00:00 UTC = 00:00 UK time on 26 December 2026 (GMT).
+    # GitHub may delay scheduled workflows during periods of high load.
+    - cron: "0 0 26 12 *"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Boxing Day date
+        id: date
+        run: |
+          if [ "$(date -u +%F)" = "2026-12-26" ]; then
+            echo "boxing_day=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "boxing_day=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check for validated release package
+        id: package
+        if: steps.date.outputs.boxing_day == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -f "release/SPECTRE_Command_Center_v3.1.0_Public_Release.zip" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No validated release ZIP found. Nothing will be published."
+          fi
+
+      - name: Download repository contents
+        if: steps.package.outputs.available == 'true'
+        uses: actions/checkout@v4
+
+      - name: Verify release ZIP
+        if: steps.package.outputs.available == 'true'
+        run: |
+          test -s release/SPECTRE_Command_Center_v3.1.0_Public_Release.zip
+          unzip -t release/SPECTRE_Command_Center_v3.1.0_Public_Release.zip
+
+      - name: Publish GitHub Release
+        if: steps.package.outputs.available == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.1.0
+          name: SPECTRE Command Center v3.1.0
+          target_commitish: main
+          body: |
+            SPECTRE Command Center v3.1.0 — Boxing Day 2026 release.
+
+            This release is published only after the packaged ZIP passes the archive integrity check.
+          files: release/SPECTRE_Command_Center_v3.1.0_Public_Release.zip
